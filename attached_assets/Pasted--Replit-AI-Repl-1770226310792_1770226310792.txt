@@ -1,0 +1,173 @@
+🚀 برومبت بناء ويب أبيلي - Replit AI
+تعليمات للاستخدام
+انسخ البرومبت التالي بالكامل وأعطيه لـ Replit AI
+
+Build a modern Arabic-first web application for "Abeely" (أبيلي) - a request-based marketplace platform connecting customers with service/product providers.
+## 🎯 Platform Vision
+أبيلي منصة للطلبات فقط - "أبيلي ما يعرض منتجاتك، أبيلي يستقبل طلباتك فقط"
+- Customers create requests for products/services they need
+- Providers browse requests and submit offers
+- Platform handles matching, communication, and tracking
+## 🛠 Tech Stack (REQUIRED)
+- **Framework**: Next.js 14+ with App Router
+- **Language**: TypeScript (strict mode)
+- **Database**: Supabase (PostgreSQL + Auth + Realtime)
+- **Styling**: Tailwind CSS with RTL support
+- **Auth**: Supabase Auth with Phone OTP
+- **Realtime**: Supabase Realtime for live updates
+- **Primary Language**: Arabic (RTL layout)
+## 📱 Role-Based System
+### Two User Roles:
+1. **Customer (عميل)**: Creates requests, receives offers, tracks orders
+2. **Provider (مزود خدمة)**: Views requests, submits offers, manages business
+## 🗄 Database Schema (Connect to Existing Supabase)
+### Core Tables (Already Exist):
+#### `requests` - الطلبات
+- id: uuid (PK)
+- author_id: uuid (FK -> auth.users)
+- title: text
+- description: text
+- categories: text[]
+- location_city: text
+- status: text ('active'|'assigned'|'completed'|'cancelled')
+- budget_min/budget_max: numeric
+- images: text[]
+- offers_count: integer
+- created_at/updated_at: timestamptz
+#### `offers` - العروض
+- id: uuid (PK)
+- request_id: uuid (FK -> requests)
+- provider_id: uuid (FK -> auth.users)
+- provider_name: text
+- title: text
+- description: text
+- price: numeric
+- delivery_time: text
+- status: text ('pending'|'accepted'|'rejected'|'completed')
+- created_at/updated_at: timestamptz
+#### `providers` - المزودين
+- id: uuid (PK)
+- business_name: text
+- phone: text (unique)
+- rating: numeric
+- is_verified: boolean
+- reputation_score: integer
+#### `provider_preferences` - تفضيلات المزود
+- provider_id: uuid (FK -> providers)
+- categories: text[] (الفئات المهتم بها)
+- coverage_json: jsonb (المدن المغطاة)
+- notification_settings: jsonb
+#### `profiles` - الملفات الشخصية
+- id: uuid (FK -> auth.users)
+- phone: text
+- display_name: text
+- role: text ('user'|'provider')
+- interested_categories: text[]
+- interested_cities: text[]
+#### `categories` - التصنيفات (568 category)
+- id: text (PK)
+- label: text (Arabic)
+- emoji: text
+- main_ar: text (main category)
+#### `notifications` - الإشعارات
+- id: uuid
+- user_id: uuid
+- type: text
+- title: text
+- message: text
+- is_read: boolean
+## 📄 Pages Structure
+### Public Pages:
+1. **/** - Landing Page مع شرح المنصة
+2. **/login** - تسجيل الدخول عبر OTP
+3. **/track/[requestId]** - صفحة تتبع الطلب العامة (shareable link)
+### Customer Dashboard (`/customer/*`):
+1. **/customer** - الرئيسية (ملخص الطلبات والعروض)
+2. **/customer/requests** - قائمة طلباتي
+3. **/customer/requests/[id]** - تفاصيل طلب (مع العروض الواردة)
+4. **/customer/offers** - العروض المستلمة على كل الطلبات
+5. **/customer/settings** - الإعدادات الشخصية
+### Provider Dashboard (`/provider/*`):
+1. **/provider** - الرئيسية (إحصائيات وملخص)
+2. **/provider/offers** - عروضي المقدمة
+3. **/provider/offers/[id]** - تفاصيل عرض
+4. **/provider/interests** - إدارة الاهتمامات (فئات + مدن)
+5. **/provider/settings** - إعدادات حسابي التجاري
+6. **/provider/stats** - الإحصائيات والتقارير
+## 🎨 Design Requirements
+### Visual Style:
+- **Premium dark mode** by default with light mode option
+- **Glassmorphism** effects for cards
+- **Gradient accents**: Use purple/blue/teal gradients
+- **Smooth animations**: Framer Motion for transitions
+- **Micro-interactions**: Hover effects, loading states
+### Arabic Typography:
+- Primary font: **Tajawal** or **Cairo** from Google Fonts
+- Proper RTL text alignment
+- Arabic numerals option
+### Responsive:
+- Mobile-first design
+- Breakpoints: sm (640px), md (768px), lg (1024px), xl (1280px)
+## 🔔 Key Features to Implement
+### 1. Request Tracking Page (Public)
+- Real-time status updates via Supabase Realtime
+- Timeline showing: created → offers received → offer accepted → completed
+- List of offers with provider info (name, rating, price)
+- Map showing request location (if available)
+### 2. Customer Request Details
+- Full request info with images carousel
+- Offers comparison table
+- Accept/Reject offer buttons
+- Chat history with providers
+- Edit request button (if no accepted offer)
+- Close request option
+### 3. Provider Interests Management
+- Category picker with search (from 568 categories)
+- City/Region selector with map
+- Toggle notifications per category
+- Save preferences to `provider_preferences` table
+### 4. Provider Statistics Dashboard
+- Total offers submitted
+- Accepted offers count & rate
+- Average response time
+- Rating & reviews summary
+- Charts using Recharts library
+### 5. Notifications Center
+- Real-time notification badge
+- Grouped by type (offers, messages, system)
+- Mark all as read
+- Click to navigate to related item
+## 🔌 Integration Points
+### The web will share the same Supabase database with existing Telegram bots:
+- **Bots handle**: Request creation, offer submission, notifications to Telegram
+- **Web handles**: Tracking, settings, detailed views, analytics, interest management
+### API Endpoints Needed:
+GET /api/requests - List user's requests GET /api/requests/[id] - Get request with offers GET /api/offers - List provider's offers POST /api/offers/[id]/accept - Accept an offer POST /api/offers/[id]/reject - Reject an offer GET /api/provider/stats - Provider statistics PUT /api/provider/interests - Update provider interests GET /api/track/[id] - Public tracking data
+
+## 🔐 Security Requirements
+- Enable Row Level Security (RLS) - Already configured in Supabase
+- Verify user owns resource before any mutation
+- Rate limiting on sensitive endpoints
+- Input validation with Zod
+## 🌍 Localization
+- All UI text in Arabic
+- Number formatting: Arabic or Western digits (user preference)
+- Date formatting: Arabic locale
+- Currency: SAR (ر.س)
+## 📝 Environment Variables Needed
+NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= SUPABASE_SERVICE_ROLE_KEY=
+
+## 🚫 DO NOT Include
+- Request creation flow (handled by Telegram bot)
+- Offer submission flow (handled by Telegram bot)
+- Push notification sending (handled by backend)
+- WhatsApp integration (handled separately)
+## ✅ Priority Order
+1. Authentication (Phone OTP)
+2. Customer dashboard with requests list
+3. Request details with offers
+4. Public tracking page
+5. Provider dashboard with statistics
+6. Provider interests management
+7. Notifications center
+8. Settings pages
