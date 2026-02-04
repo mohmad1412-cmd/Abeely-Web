@@ -140,6 +140,14 @@ export default function NotificationsPage() {
       
       <div className="pt-24 px-4">
         <div className="max-w-2xl mx-auto">
+          <button
+            onClick={() => router.back()}
+            className="inline-flex items-center gap-2 text-foreground/70 hover:text-foreground mb-6 transition-colors"
+          >
+            <ArrowRight className="w-4 h-4" />
+            رجوع
+          </button>
+
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
