@@ -5,10 +5,9 @@ import { createClient } from '@/lib/supabase';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { useAuth } from '@/components/Providers';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Tag,
   MapPin,
@@ -16,11 +15,21 @@ import {
   X,
   Save,
   Loader2,
-  CheckCircle
+  CheckCircle,
+  ChevronDown,
+  ChevronLeft,
+  Check,
+  Minus
 } from 'lucide-react';
 import type { Database } from '@/types/database';
 
 type Category = Database['public']['Tables']['categories']['Row'];
+
+interface CategoryGroup {
+  main: string;
+  categories: Category[];
+  isExpanded: boolean;
+}
 
 const saudiCities = [
   'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام',
@@ -32,6 +41,7 @@ const saudiCities = [
 export default function ProviderInterestsPage() {
   const { user, profile, refreshProfile } = useAuth();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [categorySearch, setCategorySearch] = useState('');
@@ -52,13 +62,31 @@ export default function ProviderInterestsPage() {
     }
   }, [profile]);
 
+  useEffect(() => {
+    if (categories.length > 0) {
+      const grouped = categories.reduce((acc, cat) => {
+        const main = cat.main_ar || 'أخرى';
+        if (!acc[main]) acc[main] = [];
+        acc[main].push(cat);
+        return acc;
+      }, {} as Record<string, Category[]>);
+
+      const groups: CategoryGroup[] = Object.entries(grouped).map(([main, cats]) => ({
+        main,
+        categories: cats,
+        isExpanded: false
+      }));
+
+      setCategoryGroups(groups);
+    }
+  }, [categories]);
+
   const fetchCategories = async () => {
     try {
       const { data } = await supabase
         .from('categories')
         .select('*')
-        .order('main_ar')
-        .limit(200);
+        .order('main_ar');
 
       if (data) setCategories(data);
     } catch (error) {
@@ -78,7 +106,7 @@ export default function ProviderInterestsPage() {
         .update({
           interested_categories: selectedCategories,
           interested_cities: selectedCities,
-        })
+        } as any)
         .eq('id', user.id);
 
       await refreshProfile();
@@ -91,12 +119,47 @@ export default function ProviderInterestsPage() {
     }
   };
 
+  const toggleAccordion = (index: number) => {
+    setCategoryGroups(prev => prev.map((group, i) => ({
+      ...group,
+      isExpanded: i === index ? !group.isExpanded : group.isExpanded
+    })));
+  };
+
   const toggleCategory = (categoryId: string) => {
     setSelectedCategories(prev =>
       prev.includes(categoryId)
         ? prev.filter(c => c !== categoryId)
         : [...prev, categoryId]
     );
+  };
+
+  const toggleMainCategory = (group: CategoryGroup) => {
+    const groupCategoryIds = group.categories.map(c => c.id);
+    const allSelected = groupCategoryIds.every(id => selectedCategories.includes(id));
+    
+    if (allSelected) {
+      setSelectedCategories(prev => prev.filter(id => !groupCategoryIds.includes(id)));
+    } else {
+      setSelectedCategories(prev => {
+        const newSelected = [...prev];
+        groupCategoryIds.forEach(id => {
+          if (!newSelected.includes(id)) {
+            newSelected.push(id);
+          }
+        });
+        return newSelected;
+      });
+    }
+  };
+
+  const getMainCategoryStatus = (group: CategoryGroup): 'all' | 'some' | 'none' => {
+    const groupCategoryIds = group.categories.map(c => c.id);
+    const selectedCount = groupCategoryIds.filter(id => selectedCategories.includes(id)).length;
+    
+    if (selectedCount === 0) return 'none';
+    if (selectedCount === groupCategoryIds.length) return 'all';
+    return 'some';
   };
 
   const toggleCity = (city: string) => {
@@ -107,21 +170,16 @@ export default function ProviderInterestsPage() {
     );
   };
 
-  const filteredCategories = categories.filter(cat =>
-    cat.label.toLowerCase().includes(categorySearch.toLowerCase()) ||
-    cat.main_ar.toLowerCase().includes(categorySearch.toLowerCase())
+  const filteredGroups = categoryGroups.filter(group =>
+    group.main.includes(categorySearch) ||
+    group.categories.some(cat => 
+      cat.label.toLowerCase().includes(categorySearch.toLowerCase())
+    )
   );
 
   const filteredCities = saudiCities.filter(city =>
     city.includes(citySearch)
   );
-
-  const groupedCategories = filteredCategories.reduce((acc, cat) => {
-    const main = cat.main_ar || 'أخرى';
-    if (!acc[main]) acc[main] = [];
-    acc[main].push(cat);
-    return acc;
-  }, {} as Record<string, Category[]>);
 
   if (loading) {
     return (
@@ -165,12 +223,12 @@ export default function ProviderInterestsPage() {
         <div className="flex flex-wrap gap-2">
           {selectedCategories.length > 0 && (
             <Badge variant="info">
-              {selectedCategories.length} فئة
+              {selectedCategories.length} فئة محددة
             </Badge>
           )}
           {selectedCities.length > 0 && (
             <Badge variant="info">
-              {selectedCities.length} مدينة
+              {selectedCities.length} مدينة محددة
             </Badge>
           )}
         </div>
@@ -200,48 +258,83 @@ export default function ProviderInterestsPage() {
                   />
                 </div>
 
-                {selectedCategories.length > 0 && (
-                  <div className="mb-4 pb-4 border-b border-white/10">
-                    <p className="text-sm text-foreground/60 mb-2">المحددة:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedCategories.map((catId) => {
-                        const cat = categories.find(c => c.id === catId);
-                        return (
-                          <button
-                            key={catId}
-                            onClick={() => toggleCategory(catId)}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary-500/20 text-primary-400 border border-primary-500/30 text-sm"
+                <div className="max-h-[500px] overflow-y-auto scrollbar-thin space-y-2">
+                  {filteredGroups.map((group, index) => {
+                    const status = getMainCategoryStatus(group);
+                    
+                    return (
+                      <div key={group.main} className="border border-white/10 rounded-xl overflow-hidden">
+                        <button
+                          onClick={() => toggleAccordion(index)}
+                          className="w-full flex items-center justify-between p-4 hover:bg-white/5 transition-colors"
+                        >
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleMainCategory(group);
+                              }}
+                              className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${
+                                status === 'all'
+                                  ? 'bg-primary-500 border-primary-500 text-white'
+                                  : status === 'some'
+                                  ? 'bg-primary-500/50 border-primary-500 text-white'
+                                  : 'border-white/30 hover:border-primary-500'
+                              }`}
+                            >
+                              {status === 'all' && <Check className="w-4 h-4" />}
+                              {status === 'some' && <Minus className="w-4 h-4" />}
+                            </button>
+                            <span className="font-medium">{group.main}</span>
+                            <span className="text-sm text-foreground/50">
+                              ({group.categories.filter(c => selectedCategories.includes(c.id)).length}/{group.categories.length})
+                            </span>
+                          </div>
+                          <motion.div
+                            animate={{ rotate: group.isExpanded ? 180 : 0 }}
+                            transition={{ duration: 0.2 }}
                           >
-                            {cat?.emoji} {cat?.label}
-                            <X className="w-3 h-3" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                <div className="max-h-[400px] overflow-y-auto scrollbar-thin space-y-4">
-                  {Object.entries(groupedCategories).map(([main, cats]) => (
-                    <div key={main}>
-                      <p className="text-sm font-medium text-foreground/70 mb-2">{main}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {cats.map((cat) => (
-                          <button
-                            key={cat.id}
-                            onClick={() => toggleCategory(cat.id)}
-                            className={`px-3 py-1.5 rounded-full text-sm transition-all ${
-                              selectedCategories.includes(cat.id)
-                                ? 'bg-primary-500 text-white'
-                                : 'glass hover:bg-white/10'
-                            }`}
-                          >
-                            {cat.emoji} {cat.label}
-                          </button>
-                        ))}
+                            <ChevronDown className="w-5 h-5 text-foreground/50" />
+                          </motion.div>
+                        </button>
+                        
+                        <AnimatePresence>
+                          {group.isExpanded && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="p-4 pt-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {group.categories.map((cat) => (
+                                  <button
+                                    key={cat.id}
+                                    onClick={() => toggleCategory(cat.id)}
+                                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all text-right ${
+                                      selectedCategories.includes(cat.id)
+                                        ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
+                                        : 'bg-white/5 hover:bg-white/10 border border-transparent'
+                                    }`}
+                                  >
+                                    <div className={`w-5 h-5 rounded flex-shrink-0 flex items-center justify-center border ${
+                                      selectedCategories.includes(cat.id)
+                                        ? 'bg-primary-500 border-primary-500 text-white'
+                                        : 'border-white/30'
+                                    }`}>
+                                      {selectedCategories.includes(cat.id) && <Check className="w-3 h-3" />}
+                                    </div>
+                                    <span className="truncate">{cat.emoji} {cat.label}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -273,13 +366,13 @@ export default function ProviderInterestsPage() {
 
                 {selectedCities.length > 0 && (
                   <div className="mb-4 pb-4 border-b border-white/10">
-                    <p className="text-sm text-foreground/60 mb-2">المحددة:</p>
+                    <p className="text-sm text-foreground/60 mb-2">المدن المحددة:</p>
                     <div className="flex flex-wrap gap-2">
                       {selectedCities.map((city) => (
                         <button
                           key={city}
                           onClick={() => toggleCity(city)}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent-500/20 text-accent-400 border border-accent-500/30 text-sm"
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent-500/20 text-accent-400 border border-accent-500/30 text-sm hover:bg-accent-500/30 transition-colors"
                         >
                           {city}
                           <X className="w-3 h-3" />
@@ -294,12 +387,19 @@ export default function ProviderInterestsPage() {
                     <button
                       key={city}
                       onClick={() => toggleCity(city)}
-                      className={`px-3 py-2 rounded-xl text-sm transition-all ${
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition-all ${
                         selectedCities.includes(city)
                           ? 'bg-accent-500 text-white'
                           : 'glass hover:bg-white/10'
                       }`}
                     >
+                      <div className={`w-4 h-4 rounded flex-shrink-0 flex items-center justify-center border ${
+                        selectedCities.includes(city)
+                          ? 'bg-white/20 border-white/50'
+                          : 'border-white/30'
+                      }`}>
+                        {selectedCities.includes(city) && <Check className="w-3 h-3" />}
+                      </div>
                       {city}
                     </button>
                   ))}

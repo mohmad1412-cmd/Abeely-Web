@@ -68,10 +68,23 @@ export function Header() {
     }
   };
 
-  const handleSwitchRole = () => {
-    const newRole = profile?.role === 'provider' ? 'customer' : 'provider';
-    router.push(newRole === 'provider' ? '/provider' : '/customer');
-    setMobileMenuOpen(false);
+  const handleSwitchRole = async () => {
+    if (!user) return;
+    
+    const newRole = profile?.role === 'provider' ? 'user' : 'provider';
+    
+    try {
+      await supabase
+        .from('profiles')
+        .update({ role: newRole } as any)
+        .eq('id', user.id);
+      
+      await refreshProfile();
+      router.push(newRole === 'provider' ? '/provider' : '/customer');
+      setMobileMenuOpen(false);
+    } catch (error) {
+      console.error('Error switching role:', error);
+    }
   };
 
   const addPhone = () => {
