@@ -11,12 +11,16 @@ import { Input } from '@/components/ui/Input';
 import { motion } from 'framer-motion';
 import { Phone, ArrowLeft, Loader2 } from 'lucide-react';
 
+// رمز التطوير الثابت
+const DEV_CODE = '123456';
+
 export default function LoginPage() {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [devPhone, setDevPhone] = useState('');
   const router = useRouter();
   const supabase = createClient();
 
@@ -39,17 +43,11 @@ export default function LoginPage() {
 
     try {
       const formattedPhone = formatPhoneNumber(phone);
-      const { error } = await supabase.auth.signInWithOtp({
-        phone: formattedPhone,
-      });
-
-      if (error) {
-        setError(error.message);
-      } else {
-        setStep('otp');
-      }
+      setDevPhone(formattedPhone);
+      // للتطوير: ننتقل مباشرة لخطوة إدخال الرمز
+      setStep('otp');
     } catch (err) {
-      setError('حدث خطأ أثناء إرسال رمز التحقق');
+      setError('حدث خطأ');
     } finally {
       setLoading(false);
     }
@@ -61,16 +59,48 @@ export default function LoginPage() {
     setError('');
 
     try {
-      const formattedPhone = formatPhoneNumber(phone);
-      const { data, error } = await supabase.auth.verifyOtp({
-        phone: formattedPhone,
-        token: otp,
-        type: 'sms',
+      // للتطوير: نتحقق من الرمز الثابت
+      if (otp !== DEV_CODE) {
+        setError('رمز التحقق غير صحيح. استخدم: ' + DEV_CODE);
+        setLoading(false);
+        return;
+      }
+
+      // تسجيل دخول تجريبي باستخدام بريد وهمي
+      const devEmail = `dev_${devPhone.replace(/\+/g, '')}@abeely.dev`;
+      
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: devEmail,
+        password: 'dev_password_123',
       });
 
       if (error) {
-        setError(error.message);
-      } else if (data.user) {
+        // إذا لم يكن المستخدم موجود، ننشئه
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: devEmail,
+          password: 'dev_password_123',
+          options: {
+            data: {
+              phone: devPhone,
+            }
+          }
+        });
+
+        if (signUpError) {
+          setError('خطأ في إنشاء الحساب: ' + signUpError.message);
+          setLoading(false);
+          return;
+        }
+
+        if (signUpData.user) {
+          // توجيه للعميل كحساب جديد
+          router.push('/customer');
+          return;
+        }
+      }
+
+      if (data?.user) {
+        // نتحقق من نوع الحساب
         const { data: profile } = await supabase
           .from('profiles')
           .select('role')
@@ -84,7 +114,7 @@ export default function LoginPage() {
         }
       }
     } catch (err) {
-      setError('حدث خطأ أثناء التحقق من الرمز');
+      setError('حدث خطأ أثناء التحقق');
     } finally {
       setLoading(false);
     }
