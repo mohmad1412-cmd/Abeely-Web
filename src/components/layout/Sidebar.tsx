@@ -7,10 +7,7 @@ import {
   Home, 
   FileText, 
   Gift, 
-  Settings, 
-  BarChart3,
-  Heart,
-  Bell
+  Heart
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -24,15 +21,12 @@ export function Sidebar({ role }: SidebarProps) {
     { href: '/customer', label: 'الرئيسية', icon: Home },
     { href: '/customer/requests', label: 'طلباتي', icon: FileText },
     { href: '/customer/offers', label: 'العروض المستلمة', icon: Gift },
-    { href: '/customer/settings', label: 'الإعدادات', icon: Settings },
   ];
 
   const providerLinks = [
     { href: '/provider', label: 'الرئيسية', icon: Home },
     { href: '/provider/offers', label: 'عروضي', icon: Gift },
     { href: '/provider/interests', label: 'اهتماماتي', icon: Heart },
-    { href: '/provider/stats', label: 'الإحصائيات', icon: BarChart3 },
-    { href: '/provider/settings', label: 'الإعدادات', icon: Settings },
   ];
 
   const links = role === 'provider' ? providerLinks : customerLinks;
@@ -72,14 +66,12 @@ export function MobileNav({ role }: SidebarProps) {
     { href: '/customer', label: 'الرئيسية', icon: Home },
     { href: '/customer/requests', label: 'طلباتي', icon: FileText },
     { href: '/customer/offers', label: 'العروض', icon: Gift },
-    { href: '/customer/settings', label: 'الإعدادات', icon: Settings },
   ];
 
   const providerLinks = [
     { href: '/provider', label: 'الرئيسية', icon: Home },
     { href: '/provider/offers', label: 'عروضي', icon: Gift },
     { href: '/provider/interests', label: 'اهتماماتي', icon: Heart },
-    { href: '/provider/stats', label: 'الإحصائيات', icon: BarChart3 },
   ];
 
   const links = role === 'provider' ? providerLinks : customerLinks;
