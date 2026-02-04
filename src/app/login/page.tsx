@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { motion } from 'framer-motion';
-import { Phone, ArrowLeft, Loader2 } from 'lucide-react';
+import { Phone, ArrowLeft, User, Briefcase } from 'lucide-react';
 
 // رمز التطوير الثابت
 const DEV_CODE = '123456';
@@ -17,7 +17,8 @@ const DEV_CODE = '123456';
 export default function LoginPage() {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [step, setStep] = useState<'role' | 'phone' | 'otp'>('role');
+  const [role, setRole] = useState<'customer' | 'provider'>('customer');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [devPhone, setDevPhone] = useState('');
@@ -93,25 +94,15 @@ export default function LoginPage() {
         }
 
         if (signUpData.user) {
-          // توجيه للعميل كحساب جديد
-          router.push('/customer');
+          // توجيه بناءً على الدور المختار
+          router.push(role === 'provider' ? '/provider' : '/customer');
           return;
         }
       }
 
       if (data?.user) {
-        // نتحقق من نوع الحساب
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', data.user.id)
-          .single();
-
-        if (profile?.role === 'provider') {
-          router.push('/provider');
-        } else {
-          router.push('/customer');
-        }
+        // توجيه بناءً على الدور المختار للتطوير
+        router.push(role === 'provider' ? '/provider' : '/customer');
       }
     } catch (err) {
       setError('حدث خطأ أثناء التحقق');
@@ -142,13 +133,19 @@ export default function LoginPage() {
             <Card variant="gradient" className="p-8">
               <div className="text-center mb-8">
                 <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary-500 to-accent-500 flex items-center justify-center">
-                  <Phone className="w-8 h-8 text-white" />
+                  {step === 'role' ? (
+                    <User className="w-8 h-8 text-white" />
+                  ) : (
+                    <Phone className="w-8 h-8 text-white" />
+                  )}
                 </div>
                 <h1 className="text-2xl font-bold mb-2">تسجيل الدخول</h1>
                 <p className="text-foreground/70">
-                  {step === 'phone' 
+                  {step === 'role' 
+                    ? 'اختر نوع حسابك للمتابعة'
+                    : step === 'phone' 
                     ? 'أدخل رقم هاتفك للمتابعة' 
-                    : 'أدخل رمز التحقق المرسل إلى هاتفك'}
+                    : 'أدخل رمز التحقق (للتطوير: 123456)'}
                 </p>
               </div>
 
@@ -158,8 +155,52 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {step === 'phone' ? (
+              {step === 'role' ? (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => { setRole('customer'); setStep('phone'); }}
+                    className={`w-full p-4 rounded-xl border-2 transition-all flex items-center gap-4 ${
+                      role === 'customer' 
+                        ? 'border-primary-500 bg-primary-500/10' 
+                        : 'border-white/10 hover:border-white/20 bg-white/5'
+                    }`}
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center">
+                      <User className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-right">
+                      <h3 className="font-bold text-lg">عميل</h3>
+                      <p className="text-sm text-foreground/60">أبحث عن خدمات ومنتجات</p>
+                    </div>
+                  </button>
+                  
+                  <button
+                    type="button"
+                    onClick={() => { setRole('provider'); setStep('phone'); }}
+                    className={`w-full p-4 rounded-xl border-2 transition-all flex items-center gap-4 ${
+                      role === 'provider' 
+                        ? 'border-accent-500 bg-accent-500/10' 
+                        : 'border-white/10 hover:border-white/20 bg-white/5'
+                    }`}
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent-500 to-accent-600 flex items-center justify-center">
+                      <Briefcase className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-right">
+                      <h3 className="font-bold text-lg">مزود خدمة</h3>
+                      <p className="text-sm text-foreground/60">أقدم خدمات ومنتجات</p>
+                    </div>
+                  </button>
+                </div>
+              ) : step === 'phone' ? (
                 <form onSubmit={handleSendOTP} className="space-y-6">
+                  <div className="mb-4 p-3 rounded-xl bg-white/5 border border-white/10 text-center">
+                    <span className="text-foreground/60">الدخول كـ </span>
+                    <span className={`font-bold ${role === 'provider' ? 'text-accent-400' : 'text-primary-400'}`}>
+                      {role === 'provider' ? 'مزود خدمة' : 'عميل'}
+                    </span>
+                  </div>
                   <Input
                     label="رقم الهاتف"
                     type="tel"
@@ -173,13 +214,20 @@ export default function LoginPage() {
                   <Button type="submit" className="w-full" isLoading={loading}>
                     إرسال رمز التحقق
                   </Button>
+                  <button
+                    type="button"
+                    onClick={() => setStep('role')}
+                    className="w-full text-center text-foreground/70 hover:text-foreground transition-colors"
+                  >
+                    تغيير نوع الحساب
+                  </button>
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOTP} className="space-y-6">
                   <Input
                     label="رمز التحقق"
                     type="text"
-                    placeholder="000000"
+                    placeholder="123456"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value)}
                     maxLength={6}
